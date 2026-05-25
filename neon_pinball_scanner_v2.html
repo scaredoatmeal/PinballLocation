@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Neon Pinball Scanner</title>
+  <style>
+    :root {
+      --bg: #050711;
+      --panel: rgba(13, 18, 38, 0.86);
+      --panel-2: rgba(20, 26, 54, 0.92);
+      --text: #f7f7ff;
+      --muted: #aab0ca;
+      --hot: #ff3bd4;
+      --cyan: #00eaff;
+      --lime: #a7ff3b;
+      --warn: #ffbf3b;
+      --danger: #ff4f6d;
+      --line: rgba(255,255,255,0.14);
+      --shadow: 0 0 28px rgba(0, 234, 255, 0.18), 0 0 36px rgba(255, 59, 212, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255, 59, 212, 0.24), transparent 30%),
+        radial-gradient(circle at 80% 0%, rgba(0, 234, 255, 0.18), transparent 28%),
+        linear-gradient(145deg, #15001e 0%, #050711 42%, #031622 100%);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.028) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent 70%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.035) 0px,
+        rgba(255,255,255,0.035) 1px,
+        transparent 2px,
+        transparent 5px
+      );
+      opacity: 0.12;
+      mix-blend-mode: screen;
+    }
+
+    .wrap {
+      width: min(980px, 100%);
+      margin: 0 auto;
+      padding: 18px 14px 32px;
+    }
+
+    header {
+      padding: 8px 4px 18px;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border: 1px solid rgba(0,234,255,0.35);
+      border-radius: 999px;
+      background: rgba(0,234,255,0.08);
+      color: var(--cyan);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      box-shadow: 0 0 18px rgba(0,234,255,0.16);
+    }
+
+    h1 {
+      margin: 12px 0 6px;
+      font-size: clamp(34px, 11vw, 72px);
+      line-height: 0.92;
+      letter-spacing: -0.06em;
+      text-shadow: 0 0 16px rgba(255,59,212,0.6), 0 0 24px rgba(0,234,255,0.25);
+    }
+
+    .subtitle {
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0;
+      max-width: 760px;
+      font-size: 15px;
+    }
+
+    .scanner {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(16,21,45,0.92), rgba(8,12,27,0.92));
+      box-shadow: var(--shadow);
+      padding: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scanner::before {
+      content: "";
+      position: absolute;
+      inset: -80px -80px auto auto;
+      width: 180px;
+      height: 180px;
+      background: radial-gradient(circle, rgba(255,59,212,0.25), transparent 65%);
+      pointer-events: none;
+    }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .mode-card {
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 18px;
+      padding: 12px;
+      background: rgba(255,255,255,0.045);
+    }
+
+    .mode-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .mode-title span:last-child {
+      font-size: 12px;
+      color: var(--lime);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .mode-copy {
+      color: var(--muted);
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      margin: 0 0 6px;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 6px;
+      line-height: 1.35;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 52px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 16px;
+      background: rgba(2, 5, 16, 0.9);
+      color: var(--text);
+      padding: 13px 14px;
+      font-size: 16px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 4px rgba(0,234,255,0.12), 0 0 18px rgba(0,234,255,0.18);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    button {
+      min-height: 54px;
+      border: 0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--hot), #7b5cff 55%, var(--cyan));
+      box-shadow: 0 0 24px rgba(255,59,212,0.22);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .secondary {
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: none;
+      color: #fff;
+    }
+
+    .ghost {
+      background: rgba(0,234,255,0.08);
+      border: 1px solid rgba(0,234,255,0.25);
+      box-shadow: none;
+      color: var(--cyan);
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 14px 2px 2px;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      white-space: nowrap;
+      min-height: 38px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.07);
+      color: var(--text);
+      font-weight: 750;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .chip.hot {
+      border-color: rgba(255,59,212,0.45);
+      color: #ffd7f6;
+      background: rgba(255,59,212,0.12);
+    }
+
+    #status {
+      margin: 14px 2px 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    #status strong {
+      color: #fff;
+    }
+
+    .scanbar {
+      height: 3px;
+      overflow: hidden;
+      border-radius: 999px;
+      margin-top: 12px;
+      background: rgba(255,255,255,0.08);
+      display: none;
+    }
+
+    .scanbar.active {
+      display: block;
+    }
+
+    .scanbar span {
+      display: block;
+      height: 100%;
+      width: 35%;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--hot), transparent);
+      animation: scan 1.05s linear infinite;
+    }
+
+    @keyframes scan {
+      from { transform: translateX(-120%); }
+      to { transform: translateX(320%); }
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+
+    .stat {
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 10px;
+      background: rgba(255,255,255,0.05);
+      min-height: 70px;
+    }
+
+    .stat b {
+      display: block;
+      font-size: 21px;
+      color: #fff;
+    }
+
+    .stat span {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .results {
+      display: grid;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .card {
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 22px;
+      background:
+        linear-gradient(180deg, rgba(20,26,54,0.9), rgba(8,12,27,0.92));
+      padding: 15px;
+      box-shadow: 0 0 26px rgba(0,0,0,0.26);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .card.match {
+      border-color: rgba(167,255,59,0.46);
+      box-shadow: 0 0 26px rgba(167,255,59,0.1);
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(0,234,255,0.06), transparent);
+      transform: translateX(-100%);
+      animation: cardSweep 5s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes cardSweep {
+      0%, 78% { transform: translateX(-120%); }
+      100% { transform: translateX(120%); }
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .place-name {
+      font-size: 20px;
+      font-weight: 950;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin: 0 0 7px;
+    }
+
+    .badge {
+      white-space: nowrap;
+      border-radius: 999px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #061019;
+      background: var(--cyan);
+      box-shadow: 0 0 16px rgba(0,234,255,0.28);
+    }
+
+    .match-badge {
+      background: var(--lime);
+      box-shadow: 0 0 16px rgba(167,255,59,0.28);
+    }
+
+    .meta {
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 900;
+      font-size: 13px;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
+    }
+
+    .fav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      font-weight: 900;
+      font-size: 13px;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
+      cursor: pointer;
+    }
+
+    .fav-btn.saved {
+      color: #061019;
+      background: var(--warn);
+      border-color: rgba(255,191,59,0.7);
+      box-shadow: 0 0 14px rgba(255,191,59,0.18);
+    }
+
+    .route-box {
+      grid-column: 1 / -1;
+      border: 1px solid rgba(0,234,255,0.24);
+      background: rgba(0,234,255,0.055);
+      border-radius: 20px;
+      padding: 14px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .route-box b {
+      color: #fff;
+    }
+
+    .machine-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .machine {
+      border-radius: 999px;
+      padding: 7px 10px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #dfe3ff;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .machine.hit {
+      background: rgba(167,255,59,0.14);
+      border-color: rgba(167,255,59,0.5);
+      color: #f3ffe8;
+      box-shadow: 0 0 14px rgba(167,255,59,0.12);
+    }
+
+    mark {
+      background: rgba(255,59,212,0.35);
+      color: #fff;
+      border-radius: 5px;
+      padding: 0 2px;
+    }
+
+    .empty {
+      border: 1px dashed rgba(255,255,255,0.18);
+      border-radius: 22px;
+      padding: 24px 16px;
+      color: var(--muted);
+      text-align: center;
+      background: rgba(255,255,255,0.035);
+    }
+
+    .tiny {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+      margin: 12px 2px 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (min-width: 720px) {
+      .wrap {
+        padding: 34px 24px 42px;
+      }
+
+      .scanner {
+        padding: 18px;
+      }
+
+      .mode-row {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .field-grid {
+        grid-template-columns: 1.2fr 0.7fr 0.7fr;
+        align-items: end;
+      }
+
+      .action-row {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+
+      .results {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="kicker">⚡ public pinball netrunner</div>
+      <h1>Neon Pinball Scanner</h1>
+      <p class="subtitle">
+        It auto-scans near you when location permission is allowed. Search a machine only when you’re hunting a specific table.
+        ZIP code is just an override for checking another area.
+      </p>
+    </header>
+
+    <section class="scanner">
+      <div class="mode-row">
+        <div class="mode-card">
+          <div class="mode-title">
+            <span>Current location mode</span>
+            <span id="locMode">Ready</span>
+          </div>
+          <p class="mode-copy">
+            Allow location permission and it scans automatically. No extra button needed.
+          </p>
+        </div>
+
+        <div class="mode-card">
+          <div class="mode-title">
+            <span>ZIP override</span>
+            <span>Optional</span>
+          </div>
+          <p class="mode-copy">
+            Going somewhere else? Enter a ZIP and scan that area instead. Machine name is optional.
+          </p>
+        </div>
+      </div>
+
+      <div class="field-grid">
+        <div>
+          <label for="machineInput">Machine hunt</label>
+          <input id="machineInput" placeholder="Optional: Black, Godzilla, Addams..." autocomplete="off" />
+          <div class="hint">Partial names work. “Black” can match Black Knight, Black Rose, etc.</div>
+        </div>
+
+        <div>
+          <label for="zipInput">ZIP override</label>
+          <input id="zipInput" placeholder="Optional" inputmode="numeric" autocomplete="postal-code" />
+          <div class="hint">Leave blank to use current location.</div>
+        </div>
+
+        <div>
+          <label for="radiusInput">Radius</label>
+          <select id="radiusInput">
+            <option value="5">5 miles</option>
+            <option value="10" selected>10 miles</option>
+            <option value="15">15 miles</option>
+            <option value="25">25 miles</option>
+            <option value="50">50 miles</option>
+            <option value="100">100 miles</option>
+          </select>
+          <div class="hint">Wider radius finds more machines.</div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button id="scanBtn">Scan nearby</button>
+        <button id="clearZipBtn" class="secondary">Clear ZIP override</button>
+        <button id="randomBtn" class="ghost">Random hunt</button>
+      </div>
+
+      <div class="chips" aria-label="Quick machine searches">
+        <button class="chip hot" data-machine="">All nearby</button>
+        <button class="chip" data-machine="Godzilla">Godzilla</button>
+        <button class="chip" data-machine="Black">Black</button>
+        <button class="chip" data-machine="Attack">Attack</button>
+        <button class="chip" data-machine="Addams">Addams</button>
+        <button class="chip" data-machine="Foo">Foo</button>
+        <button class="chip" data-machine="Jaws">Jaws</button>
+        <button class="chip" data-machine="Star Wars">Star Wars</button>
+      </div>
+
+      <div id="status">Waiting for location permission. You can also enter a ZIP and scan.</div>
+      <div id="scanbar" class="scanbar"><span></span></div>
+
+      <p class="tiny">
+        Data comes from Pinball Map, so results depend on what players have reported. Use the call/website buttons before making a long trip.
+        Favorites are saved only in this browser.
+      </p>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><b id="spotCount">0</b><span>spots</span></div>
+      <div class="stat"><b id="machineCount">0</b><span>machines seen</span></div>
+      <div class="stat"><b id="matchCount">0</b><span>matches</span></div>
+    </section>
+
+    <section id="results" class="results"></section>
+  </main>
+
+  <script>
+    const API_BASE = "https://pinballmap.com/api/v1";
+    const ZIP_API_BASE = "https://api.zippopotam.us/us";
+    const MAX_LOCATIONS_TO_DETAIL = 30;
+
+    const state = {
+      lastCoords: null,
+      lastPlaceLabel: "",
+      locationAllowed: false
+    };
+
+    const el = {
+      machine: document.getElementById("machineInput"),
+      zip: document.getElementById("zipInput"),
+      radius: document.getElementById("radiusInput"),
+      status: document.getElementById("status"),
+      scanbar: document.getElementById("scanbar"),
+      results: document.getElementById("results"),
+      scanBtn: document.getElementById("scanBtn"),
+      clearZipBtn: document.getElementById("clearZipBtn"),
+      randomBtn: document.getElementById("randomBtn"),
+      locMode: document.getElementById("locMode"),
+      spotCount: document.getElementById("spotCount"),
+      machineCount: document.getElementById("machineCount"),
+      matchCount: document.getElementById("matchCount")
+    };
+
+    const randomHunts = [
+      "Godzilla", "Black", "Knight", "Attack", "Addams", "Jaws", "Foo",
+      "Deadpool", "Metallica", "Twilight", "Star", "Jurassic", "Elvira",
+      "Iron", "Rush", "Creature", "Medieval", "Venom", "Bond"
+    ];
+
+    window.addEventListener("load", () => {
+      wireEvents();
+      tryAutoLocation();
+    });
+
+    function wireEvents() {
+      el.scanBtn.addEventListener("click", scan);
+      el.clearZipBtn.addEventListener("click", () => {
+        el.zip.value = "";
+        if (state.lastCoords) {
+          scan();
+        } else {
+          getCurrentLocation(true).then(() => scan()).catch(showLocationError);
+        }
+      });
+
+      el.randomBtn.addEventListener("click", () => {
+        const pick = randomHunts[Math.floor(Math.random() * randomHunts.length)];
+        el.machine.value = pick;
+        scan();
+      });
+
+      document.querySelectorAll(".chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          el.machine.value = chip.dataset.machine || "";
+          scan();
+        });
+      });
+
+      el.machine.addEventListener("keydown", e => {
+        if (e.key === "Enter") scan();
+      });
+
+      el.zip.addEventListener("keydown", e => {
+        if (e.key === "Enter") scan();
+      });
+    }
+
+    async function tryAutoLocation() {
+      if (!navigator.geolocation) {
+        setStatus("Your browser does not support location. Enter a ZIP code instead.");
+        el.locMode.textContent = "ZIP only";
+        return;
+      }
+
+      setStatus("Trying to use your current location. Allow permission or enter a ZIP override.");
+      try {
+        await getCurrentLocation(false);
+        setStatus("Location ready. Scanning nearby pinball now...");
+        scan();
+      } catch (err) {
+        showLocationError(err);
+      }
+    }
+
+    function getCurrentLocation(forcePrompt) {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error("Geolocation is not available."));
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            state.lastCoords = {
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude
+            };
+            state.lastPlaceLabel = "your current location";
+            state.locationAllowed = true;
+            el.locMode.textContent = "Live";
+            resolve(state.lastCoords);
+          },
+          err => {
+            state.locationAllowed = false;
+            el.locMode.textContent = "Needs ZIP";
+            reject(err);
+          },
+          {
+            enableHighAccuracy: false,
+            timeout: forcePrompt ? 15000 : 8000,
+            maximumAge: 1000 * 60 * 10
+          }
+        );
+      });
+    }
+
+    async function scan() {
+      clearResults();
+      setLoading(true);
+
+      const machineQuery = normalize(el.machine.value);
+      const zip = el.zip.value.trim();
+      const radius = Number(el.radius.value || 10);
+
+      try {
+        let coords;
+        let placeLabel;
+
+        if (zip) {
+          setStatus("Looking up ZIP override...");
+          const zipData = await lookupZip(zip);
+          coords = { lat: Number(zipData.lat), lon: Number(zipData.lon) };
+          placeLabel = `${zipData.city}, ${zipData.state}`;
+        } else if (state.lastCoords) {
+          coords = state.lastCoords;
+          placeLabel = state.lastPlaceLabel || "your current location";
+        } else {
+          setStatus("No location yet. Asking your phone for location permission...");
+          coords = await getCurrentLocation(true);
+          placeLabel = "your current location";
+        }
+
+        const huntText = machineQuery
+          ? `Hunting for “${escapeHtml(el.machine.value.trim())}” within ${radius} miles near ${escapeHtml(placeLabel)}...`
+          : `Scanning all pinball spots within ${radius} miles near ${escapeHtml(placeLabel)}...`;
+
+        setStatus(huntText);
+
+        const nearbyLocations = await fetchNearbyLocations(coords.lat, coords.lon, radius);
+
+        if (!nearbyLocations.length) {
+          renderEmpty(`No Pinball Map locations found within ${radius} miles. Try a wider radius.`);
+          setStatus(`No spots found within ${radius} miles near ${escapeHtml(placeLabel)}.`);
+          return;
+        }
+
+        setStatus(`Found ${nearbyLocations.length} nearby spots. Pulling machine lists...`);
+
+        const detailed = await hydrateMachineDetails(nearbyLocations.slice(0, MAX_LOCATIONS_TO_DETAIL));
+
+        const totalMachines = detailed.reduce((sum, loc) => sum + loc.machines.length, 0);
+
+        const filtered = machineQuery
+          ? detailed
+              .map(loc => {
+                const hits = loc.machines.filter(m => normalize(m.name).includes(machineQuery));
+                return { ...loc, matchingMachines: hits };
+              })
+              .filter(loc => loc.matchingMachines.length > 0)
+          : detailed.map(loc => ({ ...loc, matchingMachines: [] }));
+
+        const matchTotal = filtered.reduce((sum, loc) => sum + loc.matchingMachines.length, 0);
+
+        updateStats(filtered.length, totalMachines, machineQuery ? matchTotal : 0);
+
+        if (!filtered.length) {
+          renderEmpty(`No “${escapeHtml(el.machine.value.trim())}” matches found within ${radius} miles. Try a shorter search like “black” or expand the radius.`);
+          setStatus(`No matching machines found, but ${nearbyLocations.length} pinball spots were nearby.`);
+          return;
+        }
+
+        renderResults(filtered, machineQuery, coords);
+        const resultText = machineQuery
+          ? `Found ${matchTotal} matching machine${matchTotal === 1 ? "" : "s"} at ${filtered.length} spot${filtered.length === 1 ? "" : "s"}.`
+          : `Showing ${filtered.length} closest pinball spot${filtered.length === 1 ? "" : "s"}.`;
+
+        setStatus(`<strong>${resultText}</strong> Tap directions before you roll out.`);
+      } catch (err) {
+        console.error(err);
+        setStatus(`Scan failed: ${escapeHtml(err.message || "unknown error")}. If this is on your phone, hosting the file on GitHub Pages or Netlify is more reliable than opening it from Files.`);
+        renderEmpty("The scan crashed before results came back.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function lookupZip(zip) {
+      const res = await fetch(`${ZIP_API_BASE}/${encodeURIComponent(zip)}`);
+      if (!res.ok) throw new Error("ZIP lookup failed.");
+      const data = await res.json();
+      const place = data.places && data.places[0];
+
+      if (!place) throw new Error("ZIP not found.");
+
+      return {
+        city: place["place name"],
+        state: place["state abbreviation"],
+        lat: place.latitude,
+        lon: place.longitude
+      };
+    }
+
+    async function fetchNearbyLocations(lat, lon, radius) {
+      const url = new URL(`${API_BASE}/locations/closest_by_lat_lon.json`);
+      url.searchParams.set("lat", lat);
+      url.searchParams.set("lon", lon);
+      url.searchParams.set("max_distance", radius);
+      url.searchParams.set("send_all_within_distance", "1");
+
+      const res = await fetch(url.toString());
+      if (!res.ok) throw new Error("Pinball Map nearby search failed.");
+
+      const data = await res.json();
+      const locations = data.locations || [];
+      return locations
+        .filter(loc => loc && loc.id)
+        .sort((a, b) => Number(a.distance || 9999) - Number(b.distance || 9999));
+    }
+
+    async function hydrateMachineDetails(locations) {
+      const queue = [...locations];
+      const results = [];
+      const workers = Array.from({ length: 5 }, async () => {
+        while (queue.length) {
+          const loc = queue.shift();
+          const machines = await fetchMachinesForLocation(loc.id);
+          results.push({
+            ...loc,
+            machines
+          });
+        }
+      });
+
+      await Promise.all(workers);
+      return results.sort((a, b) => Number(a.distance || 9999) - Number(b.distance || 9999));
+    }
+
+    async function fetchMachinesForLocation(locationId) {
+      try {
+        const res = await fetch(`${API_BASE}/locations/${locationId}/machine_details.json`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return data.machines || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function renderResults(locations, machineQuery, userCoords) {
+      el.results.innerHTML = "";
+
+      renderRouteBox(locations, machineQuery);
+
+      locations.forEach(loc => {
+        const addressParts = [loc.street, loc.city, loc.state, loc.zip].filter(Boolean);
+        const addressText = addressParts.join(", ");
+        const hasMatch = machineQuery && loc.matchingMachines.length > 0;
+        const machinesToShow = hasMatch ? loc.matchingMachines : loc.machines;
+
+        const card = document.createElement("article");
+        card.className = `card ${hasMatch ? "match" : ""}`;
+
+        const pinballMapUrl = `https://pinballmap.com/map?by_location_id=${encodeURIComponent(loc.id)}`;
+        const directionsUrl = addressText
+          ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addressText)}`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((loc.name || "") + " " + (loc.city || ""))}`;
+
+        const phoneLink = loc.phone
+          ? `<a class="link-btn" href="tel:${escapeAttr(loc.phone)}">Call</a>`
+          : "";
+
+        const websiteLink = loc.website
+          ? `<a class="link-btn" href="${escapeAttr(loc.website)}" target="_blank" rel="noopener">Website</a>`
+          : "";
+
+        const saved = isFavorite(loc.id);
+        const favoriteButton = `<button class="fav-btn ${saved ? "saved" : ""}" data-fav-id="${escapeAttr(loc.id)}">${saved ? "★ Saved" : "☆ Save"}</button>`;
+
+        const machineHtml = machinesToShow.length
+          ? machinesToShow.map(m => machinePill(m, machineQuery)).join("")
+          : `<span class="machine">No machine list returned</span>`;
+
+        const mission = getMissionLabel(loc, hasMatch, machinesToShow.length);
+
+        card.innerHTML = `
+          <div class="card-top">
+            <div>
+              <h2 class="place-name">${escapeHtml(loc.name || "Unnamed location")}</h2>
+              <div class="meta">
+                ${Number(loc.distance || 0).toFixed(1)} miles away<br>
+                ${escapeHtml(addressText || "Address not listed")}
+                ${loc.phone ? `<br>${escapeHtml(loc.phone)}` : ""}
+              </div>
+            </div>
+            <div class="badge ${hasMatch ? "match-badge" : ""}">${mission}</div>
+          </div>
+
+          <div class="links">
+            <a class="link-btn" href="${directionsUrl}" target="_blank" rel="noopener">Directions</a>
+            <a class="link-btn" href="${pinballMapUrl}" target="_blank" rel="noopener">Pinball Map</a>
+            ${websiteLink}
+            ${phoneLink}
+            ${favoriteButton}
+          </div>
+
+          <div class="machine-list">
+            ${machineHtml}
+          </div>
+        `;
+
+        el.results.appendChild(card);
+      });
+
+      document.querySelectorAll("[data-fav-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          toggleFavorite(btn.dataset.favId);
+          btn.classList.toggle("saved");
+          btn.textContent = btn.classList.contains("saved") ? "★ Saved" : "☆ Save";
+        });
+      });
+    }
+
+    function renderRouteBox(locations, machineQuery) {
+      const top = locations.slice(0, 3);
+      if (!top.length) return;
+
+      const routeText = top.map((loc, index) => {
+        const label = `${index + 1}. ${escapeHtml(loc.name || "Unnamed location")} (${Number(loc.distance || 0).toFixed(1)} mi)`;
+        return label;
+      }).join("<br>");
+
+      const mode = machineQuery
+        ? "Closest matching route"
+        : "Quick route idea";
+
+      const div = document.createElement("div");
+      div.className = "route-box";
+      div.innerHTML = `<b>${mode}:</b><br>${routeText}<br><br>Not a full route planner, just the closest spots from this scan.`;
+      el.results.appendChild(div);
+    }
+
+    function machinePill(machine, query) {
+      const name = machine.name || "Unknown machine";
+      const year = machine.year ? ` (${machine.year})` : "";
+      const hit = query && normalize(name).includes(query);
+      const safeName = highlightMatch(name, query);
+      return `<span class="machine ${hit ? "hit" : ""}">${safeName}${escapeHtml(year)}</span>`;
+    }
+
+    function highlightMatch(name, query) {
+      const safe = escapeHtml(name);
+      if (!query) return safe;
+
+      const raw = String(name);
+      const idx = normalize(raw).indexOf(query);
+      if (idx < 0) return safe;
+
+      const originalQuery = el.machine.value.trim();
+      const len = originalQuery.length;
+      const before = escapeHtml(raw.slice(0, idx));
+      const match = escapeHtml(raw.slice(idx, idx + len));
+      const after = escapeHtml(raw.slice(idx + len));
+      return `${before}<mark>${match}</mark>${after}`;
+    }
+
+    function getMissionLabel(loc, hasMatch, count) {
+      if (hasMatch) return `${count} hit${count === 1 ? "" : "s"}`;
+      const machineCount = loc.machines ? loc.machines.length : 0;
+      if (machineCount >= 15) return "Arcade boss";
+      if (machineCount >= 8) return "Jackpot";
+      if (machineCount >= 3) return "Solid";
+      return "Scout";
+    }
+
+    function getFavorites() {
+      try {
+        return JSON.parse(localStorage.getItem("neonPinballFavorites") || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function isFavorite(id) {
+      return getFavorites().includes(String(id));
+    }
+
+    function toggleFavorite(id) {
+      const value = String(id);
+      const favs = getFavorites();
+      const next = favs.includes(value)
+        ? favs.filter(item => item !== value)
+        : [...favs, value];
+
+      localStorage.setItem("neonPinballFavorites", JSON.stringify(next));
+    }
+
+    function renderEmpty(message) {
+      el.results.innerHTML = `<div class="empty">${message}</div>`;
+      updateStats(0, 0, 0);
+    }
+
+    function clearResults() {
+      el.results.innerHTML = "";
+      updateStats(0, 0, 0);
+    }
+
+    function updateStats(spots, machines, matches) {
+      el.spotCount.textContent = spots;
+      el.machineCount.textContent = machines;
+      el.matchCount.textContent = matches;
+    }
+
+    function setStatus(message) {
+      el.status.innerHTML = message;
+    }
+
+    function setLoading(isLoading) {
+      el.scanbar.classList.toggle("active", isLoading);
+      el.scanBtn.disabled = isLoading;
+      el.clearZipBtn.disabled = isLoading;
+      el.randomBtn.disabled = isLoading;
+      el.scanBtn.textContent = isLoading ? "Scanning..." : "Scan nearby";
+    }
+
+    function showLocationError(err) {
+      const msg = err && err.code === 1
+        ? "Location permission was denied. Enter a ZIP code to scan somewhere manually."
+        : "Could not get location yet. Enter a ZIP code or tap Use my location.";
+      setStatus(msg);
+      el.locMode.textContent = "Needs ZIP";
+    }
+
+    function normalize(value) {
+      return String(value || "").trim().toLowerCase();
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(value).replaceAll("`", "&#096;");
+    }
+  </script>
+</body>
+</html>
